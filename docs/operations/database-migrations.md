@@ -1,13 +1,13 @@
 # Database migrations
 
 Drizzle Kit is the authoritative schema change tool. The schema lives in
-`workers/api/src/db/schema.ts` and the migrations in `workers/api/drizzle/`.
+`api/src/db/schema.ts` and the migrations in `api/drizzle/`.
 
 ## Local PostgreSQL
 
 ```bash
 docker compose up -d postgres
-cd workers/api
+cd api
 export DATABASE_URL=postgresql://ubc_discovery:ubc_discovery@localhost:5432/ubc_discovery
 pnpm run db:migrate
 TEST_DATABASE_URL=$DATABASE_URL pnpm run check

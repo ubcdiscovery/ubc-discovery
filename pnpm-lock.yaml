@@ -188,6 +188,52 @@ importers:
         specifier: 'catalog:'
         version: 1.4.0(@types/node@24.19.2)(@vitest/ui@5.0.5)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
 
+  api:
+    dependencies:
+      '@elysiajs/openapi':
+        specifier: 1.4.16
+        version: 1.4.16(@sinclair/typebox@0.34.52)(elysia@1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2))(typescript@7.0.2)
+      '@sinclair/typebox':
+        specifier: 0.34.52
+        version: 0.34.52
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
+      better-auth:
+        specifier: 1.7.18
+        version: 1.7.18(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261012.1)(@types/pg@8.23.1)(kysely@0.29.8)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5)
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@cloudflare/workers-types@5.20261012.1)(@types/pg@8.23.1)(kysely@0.29.8)(pg@8.23.1)
+      elysia:
+        specifier: 1.4.30
+        version: 1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2)
+      jose:
+        specifier: 6.2.12
+        version: 6.2.12
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 'catalog:'
+        version: 5.20261012.1
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      drizzle-kit:
+        specifier: 0.31.11
+        version: 0.31.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.4.0(@types/node@24.19.2)(@vitest/ui@5.0.5)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
+      wrangler:
+        specifier: 'catalog:'
+        version: 4.149.0(@cloudflare/workers-types@5.20261012.1)(@types/node@24.19.2)
+
   web:
     dependencies:
       '@base-ui/react':
@@ -228,7 +274,7 @@ importers:
         version: 3.7.0
       ubc-discovery-api:
         specifier: workspace:*
-        version: link:../workers/api
+        version: link:../api
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: 1.63.1
@@ -269,52 +315,6 @@ importers:
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@1.4.0
         version: '@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.4.0(@types/node@24.19.2)(@vitest/ui@5.0.5)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
-      wrangler:
-        specifier: 'catalog:'
-        version: 4.149.0(@cloudflare/workers-types@5.20261012.1)(@types/node@24.19.2)
-
-  workers/api:
-    dependencies:
-      '@elysiajs/openapi':
-        specifier: 1.4.16
-        version: 1.4.16(@sinclair/typebox@0.34.52)(elysia@1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2))(typescript@7.0.2)
-      '@sinclair/typebox':
-        specifier: 0.34.52
-        version: 0.34.52
-      aws4fetch:
-        specifier: 1.0.20
-        version: 1.0.20
-      better-auth:
-        specifier: 1.7.18
-        version: 1.7.18(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261012.1)(@types/pg@8.23.1)(kysely@0.29.8)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5)
-      drizzle-orm:
-        specifier: 0.45.4
-        version: 0.45.4(@cloudflare/workers-types@5.20261012.1)(@types/pg@8.23.1)(kysely@0.29.8)(pg@8.23.1)
-      elysia:
-        specifier: 1.4.30
-        version: 1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2)
-      jose:
-        specifier: 6.2.12
-        version: 6.2.12
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 'catalog:'
-        version: 5.20261012.1
-      '@types/pg':
-        specifier: 8.23.1
-        version: 8.23.1
-      drizzle-kit:
-        specifier: 0.31.11
-        version: 0.31.11
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.4.0(@types/node@24.19.2)(@vitest/ui@5.0.5)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)

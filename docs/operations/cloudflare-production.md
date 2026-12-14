@@ -12,7 +12,7 @@ environment `cloudflare-production`; configure every variable and secret its `en
 
 Each run deploys only the Workers whose code changed since the last successful run:
 the [extraction Worker](queue-extraction.md#production) when `workers/extraction/` changed,
-and the web Worker when `web/`, `workers/api/` or the preflight scripts changed.
+and the web Worker when `web/`, `api/` or the preflight scripts changed.
 Dependency and workflow changes deploy both, and so does the `deploy_all` input.
 Every check runs before anything deploys, and the extraction Worker (the Queue consumer)
 always deploys before the web Worker (the producer), so a Queue message change reaches
@@ -20,7 +20,7 @@ its consumer first. Database migrations apply just before the web Worker deploys
 
 Use the existing production Neon database's direct endpoint. The web Worker sends Candidates to the
 extraction Queue through its `EXTRACTION_QUEUE` binding. `VITE_FIREBASE_*`
-configure Google Analytics only; sign-in is Better Auth (`workers/api/src/auth.ts`).
+configure Google Analytics only; sign-in is Better Auth (`api/src/auth.ts`).
 Changing `BETTER_AUTH_SECRET` signs every member out.
 
 `CLOUDFLARE_ENV=production` must be set before the web build; setting it only

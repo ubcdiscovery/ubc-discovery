@@ -1,6 +1,6 @@
 # Queue extraction
 
-The API (`workers/api`, served by the web Worker under `/api`) owns Candidates, validation, publication,
+The API (`api`, served by the web Worker under `/api`) owns Candidates, validation, publication,
 embeddings, and audit history. `workers/extraction` is a separate Cloudflare
 Worker that consumes the Queue and calls Workers AI through its `AI` binding
 (model `@cf/google/gemma-4-26b-a4b-it`, set by `EXTRACTION_MODEL`). It has no
