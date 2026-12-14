@@ -74,7 +74,7 @@ CI runs these on pull requests; run them for the projects you change.
 | `web`                | `pnpm run lint`, `pnpm run typecheck`, `pnpm run build`, `pnpm run test:e2e` |
 | `workers/extraction` | `pnpm check`, `pnpm build`                                                   |
 
-`pnpm check` in `api` and `workers/extraction` includes their lint. The API is bundled by the web build, so API changes also run the web checks. `pnpm lint` from the repository root lints every package with the shared config.
+`pnpm check` in `api` and `workers/extraction` includes their lint. The API is bundled by the web build and types the extraction Worker's client, so API changes also run the web and extraction checks. `pnpm lint` from the repository root lints every package with the shared config.
 
 API database tests and `test:runtime` need `TEST_DATABASE_URL` pointing at a disposable local database:
 

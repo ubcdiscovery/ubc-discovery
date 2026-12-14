@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - workers/extraction/**
+      # The Worker's Discovery API client is typed from the API's routes.
+      - api/**
       - .github/workflows/extraction-pr-checks.yml
       - package.json
       - pnpm-lock.yaml
