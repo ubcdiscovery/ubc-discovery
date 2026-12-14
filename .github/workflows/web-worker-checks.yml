@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - web/**
-      - workers/api/**
+      - api/**
       - .github/workflows/web-worker-checks.yml
       - package.json
       - pnpm-lock.yaml

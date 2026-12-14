@@ -7,7 +7,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "pnpm --workspace-root exec vp lint workers/api && pnpm --workspace-root exec vp fmt --check workers/api",
+    "lint": "pnpm --workspace-root exec vp lint api && pnpm --workspace-root exec vp fmt --check api",
     "test": "vp test run",
     "test:runtime": "node scripts/runtime-check.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test",

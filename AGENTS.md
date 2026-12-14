@@ -19,19 +19,19 @@ This is a single-context repository using the root domain glossary and root ADR 
 ## Architecture
 
 - **Web**: React app in `web/` — React Router 8 SSR + React 19 + Tailwind CSS. Its Cloudflare Worker also serves the API under `/api`
-- **API**: Elysia TypeScript app in `workers/api/` — Drizzle ORM + node-postgres. A library bundled into the web Worker, not a Worker of its own
+- **API**: Elysia TypeScript app in `api/` — Drizzle ORM + node-postgres. A library bundled into the web Worker, not a Worker of its own
 - **Extraction**: Cloudflare Queue Worker in `workers/extraction/` — calls Workers AI (Gemma 4), no database access
 - **Database**: Neon PostgreSQL 18 with pgvector; migrations via Drizzle Kit
 - **Storage**: private Cloudflare R2 bucket
 - **Workers AI**: Qwen3 embeddings (`@cf/qwen/qwen3-embedding-0.6b`) for recommendations, via the web Worker's `AI` binding
 - **AWS (us-west-2)**: SES for OTP email
-- **Auth**: [Better Auth](https://better-auth.com) in the API (`workers/api/src/auth.ts`) — Google sign-in or an emailed sign-in code; sessions are cookies stored in Postgres. Firebase remains only for Google Analytics
+- **Auth**: [Better Auth](https://better-auth.com) in the API (`api/src/auth.ts`) — Google sign-in or an emailed sign-in code; sessions are cookies stored in Postgres. Firebase remains only for Google Analytics
 
 The API sends Candidates to the extraction Worker through a Cloudflare Queue binding; the Worker calls back into the API with results.
 
 ## Getting started
 
-Requires Node 24, pnpm, and Docker. `web/`, `workers/api/`, and `workers/extraction/` are packages in one pnpm workspace. Install them all once from the repository root:
+Requires Node 24, pnpm, and Docker. `web/`, `api/`, and `workers/extraction/` are packages in one pnpm workspace. Install them all once from the repository root:
 
 ```bash
 pnpm install
@@ -43,7 +43,7 @@ Shared tool versions (TypeScript, Wrangler, Vite+) live in the `catalog` in `pnp
 
 ```bash
 docker compose up -d postgres
-cd workers/api
+cd api
 DATABASE_URL=postgresql://ubc_discovery:ubc_discovery@localhost:5432/ubc_discovery pnpm run db:migrate
 ```
 
@@ -58,7 +58,7 @@ cp .dev.vars.example .dev.vars # API settings and secrets
 pnpm dev # http://localhost:5173, API at http://localhost:5173/api
 ```
 
-Browsing events needs only the database. Sign-in needs `BETTER_AUTH_SECRET` (any random 32+ bytes) in `.dev.vars`; Google sign-in also needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and emailed codes need AWS SES. Image uploads need staging R2 credentials and `UPLOAD_SIGNING_SECRET`. Embeddings use the remote Workers AI binding (needs `wrangler login`): without it, new events get no embedding and are left out of similarity ranking until `workers/api/scripts/reembed-events.mjs` fills them.
+Browsing events needs only the database. Sign-in needs `BETTER_AUTH_SECRET` (any random 32+ bytes) in `.dev.vars`; Google sign-in also needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and emailed codes need AWS SES. Image uploads need staging R2 credentials and `UPLOAD_SIGNING_SECRET`. Embeddings use the remote Workers AI binding (needs `wrangler login`): without it, new events get no embedding and are left out of similarity ranking until `api/scripts/reembed-events.mjs` fills them.
 
 ### Extraction Worker
 
@@ -70,11 +70,11 @@ CI runs these on pull requests; run them for the projects you change.
 
 | Project              | Commands                                                                     |
 | -------------------- | ---------------------------------------------------------------------------- |
-| `workers/api`        | `pnpm check`, `pnpm test:runtime`                                            |
+| `api`                | `pnpm check`, `pnpm test:runtime`                                            |
 | `web`                | `pnpm run lint`, `pnpm run typecheck`, `pnpm run build`, `pnpm run test:e2e` |
 | `workers/extraction` | `pnpm check`, `pnpm build`                                                   |
 
-`pnpm check` in `workers/api` and `workers/extraction` includes their lint. The API is bundled by the web build, so API changes also run the web checks. `pnpm lint` from the repository root lints every package with the shared config.
+`pnpm check` in `api` and `workers/extraction` includes their lint. The API is bundled by the web build, so API changes also run the web checks. `pnpm lint` from the repository root lints every package with the shared config.
 
 API database tests and `test:runtime` need `TEST_DATABASE_URL` pointing at a disposable local database:
 
@@ -87,10 +87,11 @@ DATABASE_URL=$TEST_DATABASE_URL pnpm run db:migrate
 ## Project Structure
 
 ```
+api/                             # Library bundled into the web Worker, served under /api
+├── src/                         # Routes, services, presenters, Drizzle schema (src/db/schema.ts)
+└── drizzle/                     # Generated SQL migrations
+
 workers/
-├── api/
-│   ├── src/                     # Routes, services, presenters, Drizzle schema (src/db/schema.ts)
-│   └── drizzle/                 # Generated SQL migrations
 └── extraction/                  # Queue consumer that calls Workers AI
 
 web/
@@ -116,7 +117,7 @@ docs/operations/                 # Runbooks for production, migrations, storage,
 - UBC email is not required for membership; onboarding sets the optional `ubc_verified` badge when the sign-in email is `*.ubc.ca`, for future functionality
 - Profile pictures and event images: exact-size presigned R2 PUT uploads, served through the API's `/media/public/` route; key stored in DB (`profile_picture_key`, `event_picture_key`)
 - Location text is the human-facing source of truth for where an event happens
-- Schema changes: edit `workers/api/src/db/schema.ts`, run `pnpm run db:generate --name <change>` in `workers/api/`, and commit the generated `drizzle/` files. See [Database migrations](docs/operations/database-migrations.md).
+- Schema changes: edit `api/src/db/schema.ts`, run `pnpm run db:generate --name <change>` in `api/`, and commit the generated `drizzle/` files. See [Database migrations](docs/operations/database-migrations.md).
 - Recommender: Content-based event similarity using Workers AI Qwen3 embeddings + vibe Jaccard weighted blend. Embeddings are pre-computed at event creation and stored as 1024-dimensional pgvector values with `embedding_model`; only vectors from the current model are compared. After changing the model, run `scripts/reembed-events.mjs`.
 
 ### Web

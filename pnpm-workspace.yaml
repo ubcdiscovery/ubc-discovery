@@ -1,5 +1,6 @@
 packages:
   - web
+  - api
   - workers/*
 
 # Tool versions shared by every package. Reference them as "catalog:".

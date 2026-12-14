@@ -35,7 +35,7 @@ jobs:
         run: |
           if git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- \
             web \
-            workers/api \
+            api \
             package.json \
             pnpm-lock.yaml \
             pnpm-workspace.yaml \
