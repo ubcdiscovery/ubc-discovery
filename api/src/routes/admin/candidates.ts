@@ -16,9 +16,10 @@ import type { ServicesFactory } from "../../services";
 import { publishCandidate } from "../../services/candidate-publication";
 import { postgresErrorCode } from "../../services/event-administration";
 import { hostsForCandidates, normalizeHandles, setCandidateHosts } from "../../services/hosts";
+import { candidateDetailResponse, candidatePageResponse } from "../../schemas/responses";
 import { adminTransaction } from "./common";
 export function createAdminCandidateRoutes(env: ApiEnv, servicesFactory: ServicesFactory) {
-  const routes = new Elysia({
+  return new Elysia({
     name: "admin-candidates",
     adapter: CloudflareAdapter,
     prefix: "/admin/candidates",
@@ -80,6 +81,7 @@ export function createAdminCandidateRoutes(env: ApiEnv, servicesFactory: Service
           },
           { additionalProperties: true },
         ),
+        response: candidatePageResponse,
         detail: { tags: ["Admin Candidates"] },
       },
     )
@@ -94,7 +96,7 @@ export function createAdminCandidateRoutes(env: ApiEnv, servicesFactory: Service
           if (!candidate) throw new ApiError(404, "Candidate not found");
           return presentCandidateDetail(candidate, tx, services.storage);
         }),
-      { detail: { tags: ["Admin Candidates"] } },
+      { response: candidateDetailResponse, detail: { tags: ["Admin Candidates"] } },
     )
     .put(
       "/:candidate_id",
@@ -124,7 +126,11 @@ export function createAdminCandidateRoutes(env: ApiEnv, servicesFactory: Service
             : [candidate];
           return presentCandidateDetail(saved!, tx, services.storage);
         }),
-      { body: correctCandidateSchema, detail: { tags: ["Admin Candidates"] } },
+      {
+        body: correctCandidateSchema,
+        response: candidateDetailResponse,
+        detail: { tags: ["Admin Candidates"] },
+      },
     )
     .post(
       "/:candidate_id/approve",
@@ -168,36 +174,40 @@ export function createAdminCandidateRoutes(env: ApiEnv, servicesFactory: Service
           },
           true,
         ),
-      { parse: "none", detail: { tags: ["Admin Candidates"] } },
-    );
-  for (const [path, target] of [
-    ["reject", "rejected"],
-    ["return-to-review", "pending"],
-  ] as const) {
-    routes.post(
-      `/:candidate_id/${path}`,
-      ({ request, params }) =>
-        adminTransaction(env, request, servicesFactory, async (tx, _actor, services) => {
-          const [candidate] = await tx
-            .select()
-            .from(candidates)
-            .where(eq(candidates.id, params.candidate_id))
-            .for("update");
-          if (!candidate) throw new ApiError(404, "Candidate not found");
-          if (target === "rejected") requirePending(candidate, "rejected");
-          else if (candidate.status !== "rejected")
-            throw new ApiError(409, "Only rejected Candidates can return to review");
-          const [saved] = await tx
-            .update(candidates)
-            .set({ status: target })
-            .where(eq(candidates.id, candidate.id))
-            .returning();
-          return presentCandidateDetail(saved!, tx, services.storage);
-        }),
-      { parse: "none", detail: { tags: ["Admin Candidates"] } },
-    );
+      { parse: "none", response: candidateDetailResponse, detail: { tags: ["Admin Candidates"] } },
+    )
+    .post("/:candidate_id/reject", setStatus("rejected"), {
+      parse: "none",
+      response: candidateDetailResponse,
+      detail: { tags: ["Admin Candidates"] },
+    })
+    .post("/:candidate_id/return-to-review", setStatus("pending"), {
+      parse: "none",
+      response: candidateDetailResponse,
+      detail: { tags: ["Admin Candidates"] },
+    });
+
+  /** Reject a pending Candidate, or return a rejected one to review. */
+  function setStatus(target: "rejected" | "pending") {
+    return ({ request, params }: { request: Request; params: { candidate_id: string } }) =>
+      adminTransaction(env, request, servicesFactory, async (tx, _actor, services) => {
+        const [candidate] = await tx
+          .select()
+          .from(candidates)
+          .where(eq(candidates.id, params.candidate_id))
+          .for("update");
+        if (!candidate) throw new ApiError(404, "Candidate not found");
+        if (target === "rejected") requirePending(candidate, "rejected");
+        else if (candidate.status !== "rejected")
+          throw new ApiError(409, "Only rejected Candidates can return to review");
+        const [saved] = await tx
+          .update(candidates)
+          .set({ status: target })
+          .where(eq(candidates.id, candidate.id))
+          .returning();
+        return presentCandidateDetail(saved!, tx, services.storage);
+      });
   }
-  return routes;
 }
 function requirePending(candidate: EventListingCandidate, action: string) {
   if (candidate.status !== "pending")

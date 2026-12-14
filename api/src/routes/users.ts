@@ -19,6 +19,7 @@ import { createServices, type ServicesFactory } from "../services";
 import { createBetterAuthRoutes } from "./auth";
 import { createSavedEventRoutes } from "./saved-events";
 import { createRatingRoutes } from "./ratings";
+import { memberStatsResponse, uploadResponse, userResponse } from "../schemas/responses";
 
 export function createUserRoutes(
   env: ApiEnv,
@@ -34,7 +35,7 @@ export function createUserRoutes(
           presentUser(await requireMember(db, request, services), services.storage),
         );
       },
-      { detail: { tags: ["Users"] } },
+      { response: userResponse, detail: { tags: ["Users"] } },
     )
     .post(
       "/users/onboarding",
@@ -60,7 +61,7 @@ export function createUserRoutes(
           return presentUser(user);
         });
       },
-      { body: onboardingSchema, detail: { tags: ["Users"] } },
+      { body: onboardingSchema, response: userResponse, detail: { tags: ["Users"] } },
     )
     .put(
       "/users/me",
@@ -86,7 +87,7 @@ export function createUserRoutes(
           return presentUser(updated!, services.storage);
         });
       },
-      { body: updateProfileSchema, detail: { tags: ["Users"] } },
+      { body: updateProfileSchema, response: userResponse, detail: { tags: ["Users"] } },
     )
     .get(
       "/users/me/presigned-upload",
@@ -111,7 +112,7 @@ export function createUserRoutes(
           return presentUpload(upload, maxBytes);
         });
       },
-      { detail: { tags: ["Users"] } },
+      { response: uploadResponse, detail: { tags: ["Users"] } },
     )
     .get(
       "/users/me/stats",
@@ -122,7 +123,7 @@ export function createUserRoutes(
           return { member_since: member.createdAt.toISOString() };
         });
       },
-      { detail: { tags: ["Users"] } },
+      { response: memberStatsResponse, detail: { tags: ["Users"] } },
     );
 }
 

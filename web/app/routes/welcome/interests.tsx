@@ -6,6 +6,7 @@ import {
   OnboardingFooter,
   OnboardingDesktopShell,
 } from "~/components/OnboardingShell";
+import { getAcademicLevel, getFacultyId } from "~/lib/academic-option-values";
 import { ApiError } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { onboardingDraftStore } from "~/lib/onboarding-draft";
@@ -70,8 +71,8 @@ export default function OnboardingInterests() {
         await completeOnboarding({
           preferred_name: draft.preferred_name,
           major: draft.major,
-          academic_level: draft.academic_level,
-          faculty_id: draft.faculty_id,
+          academic_level: getAcademicLevel(draft.academic_level ?? ""),
+          faculty_id: getFacultyId(draft.faculty_id ?? ""),
           interests: draft.interests,
         });
       } catch (requestError) {

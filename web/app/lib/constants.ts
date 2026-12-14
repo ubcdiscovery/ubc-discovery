@@ -26,6 +26,23 @@ export const SOURCES = [
 ] as const;
 
 export type SourceId = (typeof SOURCES)[number]["id"];
+export type SourceLabel = Exclude<SourceId, "all">;
+
+/** The Vibes the API accepts. Throws on any other, which the API would reject. */
+export function vibeIds(values: readonly string[]): VibeId[] {
+  return values.map((value) => {
+    const vibe = VIBES.find(({ id }) => id === value);
+    if (!vibe) throw new Error(`Unknown vibe "${value}". Remove it and try again.`);
+    return vibe.id;
+  });
+}
+
+/** The source label the API accepts. Throws on any other, which the API would reject. */
+export function sourceLabel(value: string): SourceLabel {
+  const source = SOURCES.find(({ id }) => id === value && id !== "all");
+  if (!source || source.id === "all") throw new Error(`Unknown source "${value}".`);
+  return source.id;
+}
 
 export const SOURCE_DISPLAY: Record<string, { code: string; tone: string }> = {
   ubc_official: { code: "UBC", tone: "#1E40FF" },

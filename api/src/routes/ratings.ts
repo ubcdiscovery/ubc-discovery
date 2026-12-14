@@ -1,5 +1,5 @@
 import { and, count, desc, eq } from "drizzle-orm";
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import { CloudflareAdapter } from "elysia/adapter/cloudflare-worker";
 import { type Db, withDatabase } from "../db";
 import { eventRatings, events, users } from "../db/schema";
@@ -8,8 +8,16 @@ import { requireMember } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { memberPagination, ratingSchema } from "../schemas/member";
 import { createServices, type ServicesFactory } from "../services";
+import {
+  eventRatingPageResponse,
+  eventRatingResponse,
+  type EventRatingResponse,
+} from "../schemas/responses";
 
-function presentRating(rating: typeof eventRatings.$inferSelect, userName: string) {
+function presentRating(
+  rating: typeof eventRatings.$inferSelect,
+  userName: string,
+): EventRatingResponse {
   return {
     id: rating.id,
     user_id: rating.userId,
@@ -64,7 +72,7 @@ export function createRatingRoutes(
           };
         });
       },
-      { query: memberPagination, detail: { tags: ["Ratings"] } },
+      { query: memberPagination, response: eventRatingPageResponse, detail: { tags: ["Ratings"] } },
     )
     .post(
       "/ratings/mine/:event_id",
@@ -89,7 +97,7 @@ export function createRatingRoutes(
           return presentRating(rating!, member.preferredName);
         });
       },
-      { body: ratingSchema, detail: { tags: ["Ratings"] } },
+      { body: ratingSchema, response: eventRatingResponse, detail: { tags: ["Ratings"] } },
     )
     .get(
       "/ratings/mine/:event_id",
@@ -109,7 +117,7 @@ export function createRatingRoutes(
           return presentRating(rating, member.preferredName);
         });
       },
-      { detail: { tags: ["Ratings"] } },
+      { response: eventRatingResponse, detail: { tags: ["Ratings"] } },
     )
     .get(
       "/ratings/:event_id",
@@ -126,6 +134,6 @@ export function createRatingRoutes(
           return ratings.map(({ rating, userName }) => presentRating(rating, userName));
         });
       },
-      { detail: { tags: ["Ratings"] } },
+      { response: t.Array(eventRatingResponse), detail: { tags: ["Ratings"] } },
     );
 }

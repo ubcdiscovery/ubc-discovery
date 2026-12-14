@@ -12,6 +12,7 @@ import { createIngestionRoutes } from "./routes/ingestion";
 import { createExtractionRoutes } from "./routes/extraction";
 import { createStorageRoutes } from "./routes/storage";
 import { createServices, type ServicesFactory } from "./services";
+import { healthResponse } from "./schemas/responses";
 
 export interface AppOptions {
   /**
@@ -41,8 +42,19 @@ export function createApp(
         documentation: { info: { title: "UBC Discovery API", version: "0.1.0" } },
       }),
     )
-    .onError(({ code, error }) => {
+    .onError(({ code, error, path }) => {
       if (code === "NOT_FOUND") return Response.json({ detail: "Not Found" }, { status: 404 });
+      if (code === "VALIDATION" && error.type === "response") {
+        // The API broke its own contract. Log where, never the values: they may be private.
+        console.error(
+          JSON.stringify({
+            event: "response_contract_violation",
+            path,
+            fields: error.all.map((item) => ("path" in item ? item.path : "")),
+          }),
+        );
+        return Response.json({ detail: "Internal Server Error" }, { status: 500 });
+      }
       if (code === "VALIDATION" || code === "PARSE") {
         return Response.json({ detail: "Invalid request" }, { status: 422 });
       }
@@ -56,7 +68,10 @@ export function createApp(
         if (Array.isArray(value)) scalarQuery[key] = value.at(-1) ?? "";
       }
     })
-    .get("/", () => ({ status: "ok", app: "UBC Discovery API" }), { detail: { tags: ["Health"] } })
+    .get("/", () => ({ status: "ok", app: "UBC Discovery API" }), {
+      response: healthResponse,
+      detail: { tags: ["Health"] },
+    })
     .use(createEventRoutes(env, servicesFactory))
     .use(createHostRoutes(env, servicesFactory))
     .use(createRecommendationRoutes(env, servicesFactory))
@@ -69,3 +84,9 @@ export function createApp(
 }
 
 export type { SignInCodeSent } from "./auth";
+
+/** The API's routes and their request and response types, for Eden Treaty clients. */
+export type App = ReturnType<typeof createApp>;
+export type * from "./schemas/responses";
+export type { EventInput, EventUpdate } from "./schemas/events";
+export type { CandidateCorrection, Delivery, ExtractionValue } from "./schemas/candidates";

@@ -9,6 +9,12 @@ import { presentEvents } from "../presenters/events";
 import { createServices, type ServicesFactory } from "../services";
 import { hostName, normalizeHandle } from "../services/hosts";
 import { eventColumns } from "./events";
+import {
+  eventPageResponse,
+  hostListResponse,
+  hostProfileResponse,
+  type HostProfileResponse,
+} from "../schemas/responses";
 
 /** SQL twin of `hostName`, for ordering. */
 export const hostNameSql = sql<string>`coalesce(nullif(trim(${hosts.displayName}), ''), nullif(trim(${hosts.profileName}), ''), ${hosts.handle})`;
@@ -20,7 +26,10 @@ export function hostEventCounts(now: Date) {
   };
 }
 
-export function presentHost(host: Host, counts: { upcoming: number; past: number }) {
+export function presentHost(
+  host: Host,
+  counts: { upcoming: number; past: number },
+): HostProfileResponse {
   return {
     handle: host.handle,
     name: hostName(host),
@@ -83,7 +92,7 @@ export function createHostRoutes(
           };
         });
       },
-      { query: listQuery, detail: { tags: ["Hosts"] } },
+      { query: listQuery, response: hostListResponse, detail: { tags: ["Hosts"] } },
     )
     .get(
       "/:handle",
@@ -102,7 +111,7 @@ export function createHostRoutes(
           return presentHost(host, counts ?? { upcoming: 0, past: 0 });
         });
       },
-      { detail: { tags: ["Hosts"] } },
+      { response: hostProfileResponse, detail: { tags: ["Hosts"] } },
     )
     .get(
       "/:handle/events",
@@ -156,6 +165,7 @@ export function createHostRoutes(
           },
           { additionalProperties: true },
         ),
+        response: eventPageResponse,
         detail: { tags: ["Hosts"] },
       },
     );

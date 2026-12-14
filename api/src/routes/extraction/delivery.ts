@@ -21,6 +21,13 @@ import {
   parseExtractedDate,
   vancouverReference,
 } from "./candidates";
+import {
+  evidenceResponse,
+  extractionResultsResponse,
+  terminalResponse,
+  type EvidenceItemResponse,
+  type ExtractionResultStatus,
+} from "../../schemas/responses";
 
 /** Evidence, result and terminal callbacks from the extraction Worker. */
 export function createDeliveryRoutes(
@@ -53,19 +60,17 @@ export function createDeliveryRoutes(
                 )
                 .orderBy(candidates.createdAt, candidates.id);
               const byId = new Map(rows.map((item) => [item.id, item]));
-              const items = [];
+              const items: EvidenceItemResponse[] = [];
               for (const delivery of body.candidates) {
                 const candidate = byId.get(delivery.candidate_id);
+                const { candidate_id, generation } = delivery;
                 if (!candidate) {
-                  items.push({
-                    candidate_id: delivery.candidate_id,
-                    generation: delivery.generation,
-                    state: "missing",
-                  });
+                  items.push({ candidate_id, generation, state: "missing" });
                   continue;
                 }
-                let state: string;
-                if (candidate.processingGeneration !== delivery.generation) state = "stale";
+                const created_at = candidate.createdAt.toISOString();
+                let state: Exclude<EvidenceItemResponse["state"], "missing" | "ready"> | "ready";
+                if (candidate.processingGeneration !== generation) state = "stale";
                 else if (candidate.processingCompletedAt || candidate.status !== "pending")
                   state = "completed";
                 else if (candidate.processingError) state = "terminal";
@@ -76,31 +81,28 @@ export function createDeliveryRoutes(
                 )
                   state = "waiting";
                 else state = "ready";
-                const item: Record<string, unknown> = {
-                  candidate_id: candidate.id,
-                  generation: delivery.generation,
-                  state,
-                  created_at: candidate.createdAt.toISOString(),
-                };
-                if (state === "ready") {
-                  const images = [];
-                  for (const key of candidate.imageKeys ?? [])
-                    if (await services.storage.objectExists(key))
-                      images.push({
-                        url: await services.storage.generatePresignedDownloadUrl(key),
-                      });
-                  Object.assign(item, {
-                    caption: candidate.description,
-                    source_account: candidate.sourceAccount,
-                    author_accounts: await candidateHostHandles(tx, candidate.id),
-                    source_type: candidate.sourceType,
-                    reference_timestamp: vancouverReference(
-                      candidate.postedAt ?? candidate.createdAt,
-                    ),
-                    images,
-                  });
+                if (state !== "ready") {
+                  items.push({ candidate_id: candidate.id, generation, state, created_at });
+                  continue;
                 }
-                items.push(item);
+                const images = [];
+                for (const key of candidate.imageKeys ?? [])
+                  if (await services.storage.objectExists(key))
+                    images.push({ url: await services.storage.generatePresignedDownloadUrl(key) });
+                items.push({
+                  candidate_id: candidate.id,
+                  generation,
+                  state,
+                  created_at,
+                  caption: candidate.description,
+                  source_account: candidate.sourceAccount,
+                  author_accounts: await candidateHostHandles(tx, candidate.id),
+                  source_type: candidate.sourceType,
+                  reference_timestamp: vancouverReference(
+                    candidate.postedAt ?? candidate.createdAt,
+                  ),
+                  images,
+                });
               }
               return {
                 system_prompt: SYSTEM_PROMPT,
@@ -111,7 +113,11 @@ export function createDeliveryRoutes(
           { direct: true },
         );
       },
-      { body: deliveriesSchema, detail: { tags: ["Queue Extraction"] } },
+      {
+        body: deliveriesSchema,
+        response: evidenceResponse,
+        detail: { tags: ["Queue Extraction"] },
+      },
     )
     .post(
       "/results",
@@ -146,68 +152,76 @@ export function createDeliveryRoutes(
             });
             const byId = new Map(body.results.map((item) => [item.candidate_id, item]));
             const found = new Set(rows.map((item) => item.id));
-            const outcomes: { candidate_id: string; status: string }[] = body.results
-              .filter((item) => !found.has(item.candidate_id))
-              .map((item) => ({ candidate_id: item.candidate_id, status: "missing" }));
+            const outcomes: { candidate_id: string; status: ExtractionResultStatus }[] =
+              body.results
+                .filter((item) => !found.has(item.candidate_id))
+                .map((item) => ({ candidate_id: item.candidate_id, status: "missing" as const }));
             for (const row of rows) {
               const item = byId.get(row.id)!;
-              const status = await db.transaction(async (tx) => {
-                const candidate = await lockedCandidate(tx, row.id);
-                if (!candidate) return "missing";
-                const settled = settledStatus(candidate, item.generation);
-                if (settled) return settled;
-                if (!candidate.extractedAt) {
-                  if (!item.extraction)
-                    throw new ApiError(409, `Extraction required for ${candidate.id}`);
-                  if (!candidate.captureReadyAt && !captureTimedOut(candidate, services.now(), env))
-                    throw new ApiError(409, `Capture not ready for ${candidate.id}`);
-                  await tx
-                    .update(candidates)
-                    .set(
-                      extractionFields(
-                        item.extraction,
-                        body.model,
-                        services.now(),
-                        candidate.postedAt,
-                      ),
+              const status = await db.transaction(
+                async (tx): Promise<ExtractionResultStatus | null> => {
+                  const candidate = await lockedCandidate(tx, row.id);
+                  if (!candidate) return "missing";
+                  const settled = settledStatus(candidate, item.generation);
+                  if (settled) return settled;
+                  if (!candidate.extractedAt) {
+                    if (!item.extraction)
+                      throw new ApiError(409, `Extraction required for ${candidate.id}`);
+                    if (
+                      !candidate.captureReadyAt &&
+                      !captureTimedOut(candidate, services.now(), env)
                     )
-                    .where(eq(candidates.id, candidate.id));
-                }
-                return null;
-              });
+                      throw new ApiError(409, `Capture not ready for ${candidate.id}`);
+                    await tx
+                      .update(candidates)
+                      .set(
+                        extractionFields(
+                          item.extraction,
+                          body.model,
+                          services.now(),
+                          candidate.postedAt,
+                        ),
+                      )
+                      .where(eq(candidates.id, candidate.id));
+                  }
+                  return null;
+                },
+              );
               if (status) {
                 outcomes.push({ candidate_id: row.id, status });
                 continue;
               }
               try {
-                const publicationStatus = await db.transaction(async (tx) => {
-                  const candidate = await lockedCandidate(tx, row.id);
-                  if (!candidate) return "missing";
-                  const settled = settledStatus(candidate, item.generation);
-                  if (settled) return settled;
-                  try {
-                    await tx.transaction(async (savepoint) =>
-                      processAutoPublication(savepoint, candidate, services),
-                    );
-                  } catch (error) {
-                    if (
-                      !(error instanceof ApiError && error.status === 422) &&
-                      !postgresErrorCode(error)?.startsWith("23")
-                    )
-                      throw error;
-                    console.warn(
-                      JSON.stringify({
-                        event: "auto_publication_withheld",
-                        candidate_id: candidate.id,
-                      }),
-                    );
-                  }
-                  await tx
-                    .update(candidates)
-                    .set({ processingCompletedAt: services.now() })
-                    .where(eq(candidates.id, candidate.id));
-                  return "completed";
-                });
+                const publicationStatus = await db.transaction(
+                  async (tx): Promise<ExtractionResultStatus> => {
+                    const candidate = await lockedCandidate(tx, row.id);
+                    if (!candidate) return "missing";
+                    const settled = settledStatus(candidate, item.generation);
+                    if (settled) return settled;
+                    try {
+                      await tx.transaction(async (savepoint) =>
+                        processAutoPublication(savepoint, candidate, services),
+                      );
+                    } catch (error) {
+                      if (
+                        !(error instanceof ApiError && error.status === 422) &&
+                        !postgresErrorCode(error)?.startsWith("23")
+                      )
+                        throw error;
+                      console.warn(
+                        JSON.stringify({
+                          event: "auto_publication_withheld",
+                          candidate_id: candidate.id,
+                        }),
+                      );
+                    }
+                    await tx
+                      .update(candidates)
+                      .set({ processingCompletedAt: services.now() })
+                      .where(eq(candidates.id, candidate.id));
+                    return "completed";
+                  },
+                );
                 outcomes.push({ candidate_id: row.id, status: publicationStatus });
               } catch {
                 console.warn(
@@ -221,7 +235,11 @@ export function createDeliveryRoutes(
           { direct: true },
         );
       },
-      { body: resultsSchema, detail: { tags: ["Queue Extraction"] } },
+      {
+        body: resultsSchema,
+        response: extractionResultsResponse,
+        detail: { tags: ["Queue Extraction"] },
+      },
     )
     .post(
       "/terminal",
@@ -248,8 +266,8 @@ export function createDeliveryRoutes(
                 candidate_id: body.candidate_id,
                 status:
                   candidate && candidate.processingGeneration !== body.generation
-                    ? "stale"
-                    : "terminal",
+                    ? ("stale" as const)
+                    : ("terminal" as const),
               };
             }),
           { direct: true },
@@ -260,6 +278,7 @@ export function createDeliveryRoutes(
           { ...deliverySchema.properties, error: t.String({ minLength: 1, maxLength: 2000 }) },
           { additionalProperties: true },
         ),
+        response: terminalResponse,
         detail: { tags: ["Queue Extraction"] },
       },
     );

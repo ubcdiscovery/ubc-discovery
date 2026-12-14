@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getAcademicLevel, getFacultyId } from "~/lib/academic-option-values";
 import type { UserResponse } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 
@@ -58,9 +59,9 @@ export function useProfileEditor(user: UserResponse) {
     try {
       const next = await updateProfile({
         preferred_name: draft.preferredName.trim(),
-        faculty_id: draft.facultyId || null,
+        faculty_id: getFacultyId(draft.facultyId) ?? null,
         major: draft.major.trim() || null,
-        academic_level: draft.academicLevel || null,
+        academic_level: getAcademicLevel(draft.academicLevel) ?? null,
         interests: draft.interests,
       });
       setDraft(null);

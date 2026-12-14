@@ -1,102 +1,40 @@
-import { authenticatedApiFetch, type ApiHost } from "~/lib/api";
+import type {
+  AdminCandidateResponse,
+  CandidateCorrection,
+  CandidateDetailResponse,
+} from "ubc-discovery-api";
+import { memberClient, unwrap } from "~/lib/api";
 
-export type CandidateStatus = "pending" | "approved" | "rejected";
+export type CandidateStatus = AdminCandidateResponse["status"];
+export type ApiCandidate = AdminCandidateResponse;
+export type ApiCandidateDetail = CandidateDetailResponse;
+export type CorrectCandidateInput = CandidateCorrection;
 
-export interface ApiCandidate {
-  id: string;
-  description: string;
-  source_account: string;
-  source_url: string | null;
-  source_type: string;
-  external_source_id: string;
-  image_urls: string[];
-  status: CandidateStatus;
-  created_at: string;
-  updated_at: string;
-  posted_at?: string | null;
-  is_event?: boolean | null;
-  title?: string | null;
-  location_name?: string | null;
-  event_date?: string | null;
-  event_end_date?: string | null;
-  hosts: ApiHost[];
-  /** Extraction judged it a promotion for someone else's event. */
-  is_repost: boolean;
-  vibes?: string[];
-  source_label?: string | null;
-  extracted_original?: Record<string, unknown> | unknown[] | null;
-  extraction_model?: string | null;
-  extracted_at?: string | null;
-}
-
-interface ApiCandidateAudit {
-  id: string;
-  source_type: string;
-  external_source_id: string;
-  outcome: "created" | "existing";
-  actor_type: "member" | "api_key";
-  actor_id: string;
-  credential_label: string;
-  received_at: string;
-}
-
-export interface ApiCandidateDetail extends ApiCandidate {
-  ingestion_audits: ApiCandidateAudit[];
-  same_host_same_day_matches: Array<{
-    kind: "candidate" | "event";
-    id: string;
-    title: string;
-    event_date: string;
-  }>;
-}
-
-export type CorrectCandidateInput = {
-  is_event?: boolean | null;
-  title?: string | null;
-  location_name?: string | null;
-  event_date?: string | null;
-  event_end_date?: string | null;
-  hosts?: string[];
-  is_repost?: boolean;
-  vibes?: string[] | null;
-  source_label?: string | null;
-};
-
-interface AdminCandidateListResponse {
-  candidates: ApiCandidate[];
-  total: number;
-}
+const candidates = memberClient.admin.candidates;
+const candidate = (id: string) => candidates({ candidate_id: encodeURIComponent(id) });
 
 export const adminCandidatesApi = {
-  list: (q = "", status = "", sourceType = "", skip = 0, limit = 25) => {
-    const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
-    if (q) params.set("q", q);
-    if (status) params.set("status", status);
-    if (sourceType) params.set("source_type", sourceType);
-    return authenticatedApiFetch<AdminCandidateListResponse>(
-      `/admin/candidates?${params.toString()}`,
-    );
-  },
-  get: (id: string) =>
-    authenticatedApiFetch<ApiCandidateDetail>(`/admin/candidates/${encodeURIComponent(id)}`),
-  correct: (id: string, data: CorrectCandidateInput) =>
-    authenticatedApiFetch<ApiCandidateDetail>(`/admin/candidates/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
-  approve: (id: string) =>
-    authenticatedApiFetch<ApiCandidateDetail>(
-      `/admin/candidates/${encodeURIComponent(id)}/approve`,
-      { method: "POST" },
+  list: (q = "", status = "", sourceType = "", skip = 0, limit = 25) =>
+    unwrap(
+      candidates.get({
+        query: {
+          skip,
+          limit,
+          ...(q ? { q } : {}),
+          ...(isCandidateStatus(status) ? { status } : {}),
+          ...(sourceType ? { source_type: sourceType } : {}),
+        },
+      }),
     ),
-  reject: (id: string) =>
-    authenticatedApiFetch<ApiCandidateDetail>(
-      `/admin/candidates/${encodeURIComponent(id)}/reject`,
-      { method: "POST" },
-    ),
-  returnToReview: (id: string) =>
-    authenticatedApiFetch<ApiCandidateDetail>(
-      `/admin/candidates/${encodeURIComponent(id)}/return-to-review`,
-      { method: "POST" },
-    ),
+  get: (id: string) => unwrap(candidate(id).get()),
+  correct: (id: string, data: CorrectCandidateInput) => unwrap(candidate(id).put(data)),
+  approve: (id: string) => unwrap(candidate(id).approve.post()),
+  reject: (id: string) => unwrap(candidate(id).reject.post()),
+  returnToReview: (id: string) => unwrap(candidate(id)["return-to-review"].post()),
 };
+
+const STATUSES: readonly CandidateStatus[] = ["pending", "approved", "rejected"];
+
+function isCandidateStatus(value: string): value is CandidateStatus {
+  return (STATUSES as readonly string[]).includes(value);
+}

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { t } from "elysia";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createApp } from "../src/app";
 import type { ApiEnv } from "../src/env";
 import { errorResponse, ApiError } from "../src/http/errors";
@@ -29,5 +30,19 @@ describe("API platform boundary", () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ events: [] });
     }
+  });
+  it("answers 500 without values when a response breaks its declared schema", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = createApp(env, undefined, { aot: false }).get(
+      "/broken",
+      () => ({ email: "private@example.com" }) as unknown as { email: number },
+      { response: t.Object({ email: t.Number() }) },
+    );
+    const response = await app.handle(new Request("http://localhost/broken"));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ detail: "Internal Server Error" });
+    expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0]![0])).not.toContain("private@example.com");
+    log.mockRestore();
   });
 });

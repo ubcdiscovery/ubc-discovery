@@ -1,4 +1,5 @@
 import type { ApiEvent, CreateEventInput, UpdateEventInput } from "~/lib/api";
+import { sourceLabel, vibeIds } from "~/lib/constants";
 
 export type AdminEventDraft = {
   title: string;
@@ -71,9 +72,9 @@ export function updateInputFromDraft(draft: AdminEventDraft): UpdateEventInput {
     location_name: draft.locationName.trim(),
     event_date: new Date(draft.eventDate).toISOString(),
     event_end_date: draft.eventEndDate ? new Date(draft.eventEndDate).toISOString() : null,
-    source_label: draft.sourceLabel,
+    source_label: sourceLabel(draft.sourceLabel),
     source_url: draft.sourceUrl.trim() || null,
-    vibes: draft.vibes,
+    vibes: vibeIds(draft.vibes),
   };
 }
 

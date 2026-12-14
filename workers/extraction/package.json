@@ -12,8 +12,13 @@
     "build": "wrangler deploy --dry-run",
     "types": "wrangler types worker-configuration.d.ts --env-interface CloudflareBindings --include-runtime=false --strict-vars=false"
   },
+  "dependencies": {
+    "@elysiajs/eden": "catalog:",
+    "ubc-discovery-api": "workspace:*"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
+    "elysia": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",
     "wrangler": "catalog:"

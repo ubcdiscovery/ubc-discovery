@@ -8,6 +8,7 @@ import { requireApiCredential } from "../../http/auth";
 import { ApiError } from "../../http/errors";
 import { createServices, type ServicesFactory } from "../../services";
 import { dispatchCandidates } from "../../services/extraction-queue";
+import { replayResponse } from "../../schemas/responses";
 
 export function createReplayRoutes(
   env: ApiEnv,
@@ -60,6 +61,7 @@ export function createReplayRoutes(
         { candidate_ids: t.Array(t.String(), { minItems: 1, maxItems: 10 }) },
         { additionalProperties: true },
       ),
+      response: replayResponse,
       detail: { tags: ["Queue Extraction"] },
     },
   );

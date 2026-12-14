@@ -2,23 +2,31 @@ import { Elysia, t } from "elysia";
 import { presentUpload } from "../../presenters/storage";
 import { CloudflareAdapter } from "elysia/adapter/cloudflare-worker";
 import { and, desc, eq, exists, ilike, or, sql } from "drizzle-orm";
-import { events, eventAuditLogs as audits } from "../../db/schema";
+import { events, eventAuditLogs as audits, type Event } from "../../db/schema";
 import { integerSetting, type ApiEnv } from "../../env";
 import { ApiError } from "../../http/errors";
 import { presentAdminEvent, eventImageKey, withHosts } from "../../presenters/events";
 import { hostMatch, hostsForEvent } from "../../services/hosts";
 import { createEventSchema, updateEventSchema } from "../../schemas/events";
 import { uploadFileSize } from "../../schemas/upload-size";
-import type { ServicesFactory } from "../../services";
+import type { DbTransaction } from "../../db";
+import type { AuditActor } from "../../http/auth";
+import type { RequestServices, ServicesFactory } from "../../services";
 import {
   createCanonicalEvent,
   addEventAudit,
   eventSnapshot,
   updateCanonicalEvent,
 } from "../../services/event-administration";
+import {
+  adminEventPageResponse,
+  adminEventResponse,
+  eventAuditResponse,
+  uploadResponse,
+} from "../../schemas/responses";
 import { adminTransaction } from "./common";
 export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFactory) {
-  const routes = new Elysia({
+  return new Elysia({
     name: "admin-events",
     adapter: CloudflareAdapter,
     prefix: "/admin/events",
@@ -72,6 +80,7 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
           },
           { additionalProperties: true },
         ),
+        response: adminEventPageResponse,
         detail: { tags: ["Admin Events"] },
       },
     )
@@ -102,7 +111,7 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
             })),
           };
         }),
-      { detail: { tags: ["Admin Events"] } },
+      { response: eventAuditResponse, detail: { tags: ["Admin Events"] } },
     )
     .get(
       "/:event_id",
@@ -112,7 +121,7 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
           if (!event) throw new ApiError(404, "Event not found");
           return presentAdminEvent(event, await hostsForEvent(tx, event.id), services.storage);
         }),
-      { detail: { tags: ["Admin Events"] } },
+      { response: adminEventResponse, detail: { tags: ["Admin Events"] } },
     )
     .post(
       "",
@@ -127,7 +136,7 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
           },
           true,
         ),
-      { body: createEventSchema, detail: { tags: ["Admin Events"] } },
+      { body: createEventSchema, response: adminEventResponse, detail: { tags: ["Admin Events"] } },
     )
     .put(
       "/:event_id",
@@ -144,7 +153,7 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
             services.storage,
           );
         }),
-      { body: updateEventSchema, detail: { tags: ["Admin Events"] } },
+      { body: updateEventSchema, response: adminEventResponse, detail: { tags: ["Admin Events"] } },
     )
     .post(
       "/:event_id/presigned-upload",
@@ -171,14 +180,20 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
           );
           return presentUpload(upload, maxBytes);
         }),
-      { parse: "none", detail: { tags: ["Admin Events"] } },
-    );
-  for (const [path, archived] of [
-    ["archive", true],
-    ["restore", false],
-  ] as const) {
-    routes.post(
-      `/:event_id/${path}`,
+      { parse: "none", response: uploadResponse, detail: { tags: ["Admin Events"] } },
+    )
+    .post("/:event_id/archive", setArchived(true), {
+      parse: "none",
+      response: adminEventResponse,
+      detail: { tags: ["Admin Events"] },
+    })
+    .post("/:event_id/restore", setArchived(false), {
+      parse: "none",
+      response: adminEventResponse,
+      detail: { tags: ["Admin Events"] },
+    })
+    .delete(
+      "/:event_id",
       ({ request, params }) =>
         adminTransaction(env, request, servicesFactory, async (tx, actor, services) => {
           const [event] = await tx
@@ -187,35 +202,15 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
             .where(eq(events.id, params.event_id))
             .for("update");
           if (!event) throw new ApiError(404, "Event not found");
-          const hosts = await hostsForEvent(tx, event.id);
-          if (event.isArchived === archived)
-            return presentAdminEvent(event, hosts, services.storage);
-          const [saved] = await tx
-            .update(events)
-            .set({
-              isArchived: archived,
-              archivedAt: archived ? services.now() : null,
-              archivedBy: archived ? actor.actorId : null,
-            })
-            .where(eq(events.id, event.id))
-            .returning();
-          await addEventAudit(
-            tx,
-            saved!,
-            actor,
-            archived ? "archive" : "restore",
-            eventSnapshot(event, hosts),
-            eventSnapshot(saved!, hosts),
-            services.now(),
-          );
-          return presentAdminEvent(saved!, hosts, services.storage);
+          if (!event.isArchived) await archive(tx, event, true, actor, services);
+          return new Response(null, { status: 204 });
         }),
       { parse: "none", detail: { tags: ["Admin Events"] } },
     );
-  }
-  routes.delete(
-    "/:event_id",
-    ({ request, params }) =>
+
+  /** Archive or restore, recording an audit entry when the state changes. */
+  function setArchived(archived: boolean) {
+    return ({ request, params }: { request: Request; params: { event_id: string } }) =>
       adminTransaction(env, request, servicesFactory, async (tx, actor, services) => {
         const [event] = await tx
           .select()
@@ -223,26 +218,39 @@ export function createAdminEventRoutes(env: ApiEnv, servicesFactory: ServicesFac
           .where(eq(events.id, params.event_id))
           .for("update");
         if (!event) throw new ApiError(404, "Event not found");
-        if (!event.isArchived) {
-          const hosts = await hostsForEvent(tx, event.id);
-          const [saved] = await tx
-            .update(events)
-            .set({ isArchived: true, archivedAt: services.now(), archivedBy: actor.actorId })
-            .where(eq(events.id, event.id))
-            .returning();
-          await addEventAudit(
-            tx,
-            saved!,
-            actor,
-            "archive",
-            eventSnapshot(event, hosts),
-            eventSnapshot(saved!, hosts),
-            services.now(),
-          );
-        }
-        return new Response(null, { status: 204 });
-      }),
-    { parse: "none", detail: { tags: ["Admin Events"] } },
+        if (event.isArchived === archived)
+          return presentAdminEvent(event, await hostsForEvent(tx, event.id), services.storage);
+        const [saved, hosts] = await archive(tx, event, archived, actor, services);
+        return presentAdminEvent(saved, hosts, services.storage);
+      });
+  }
+}
+
+async function archive(
+  tx: DbTransaction,
+  event: Event,
+  archived: boolean,
+  actor: AuditActor,
+  services: RequestServices,
+) {
+  const hosts = await hostsForEvent(tx, event.id);
+  const [saved] = await tx
+    .update(events)
+    .set({
+      isArchived: archived,
+      archivedAt: archived ? services.now() : null,
+      archivedBy: archived ? actor.actorId : null,
+    })
+    .where(eq(events.id, event.id))
+    .returning();
+  await addEventAudit(
+    tx,
+    saved!,
+    actor,
+    archived ? "archive" : "restore",
+    eventSnapshot(event, hosts),
+    eventSnapshot(saved!, hosts),
+    services.now(),
   );
-  return routes;
+  return [saved!, hosts] as const;
 }

@@ -1,6 +1,7 @@
+import type { UploadResponse } from "../schemas/responses";
 import type { PresignedUpload } from "../services/storage";
 
-export function presentUpload(upload: PresignedUpload, maxBytes: number) {
+export function presentUpload(upload: PresignedUpload, maxBytes: number): UploadResponse {
   return {
     upload_url: upload.url,
     fields: upload.fields,

@@ -1,3 +1,5 @@
+import type { EvidenceItemResponse, EvidenceResponse, ExtractionValue } from "ubc-discovery-api";
+
 export type Env = CloudflareBindings;
 
 export interface ExtractionMessage {
@@ -5,42 +7,18 @@ export interface ExtractionMessage {
   generation: number;
 }
 
-export interface Extraction {
-  candidate_id: string;
-  is_event: boolean;
-  title: string | null;
-  event_date: string | null;
-  event_end_date: string | null;
-  location_name: string | null;
+/**
+ * One extractor result, as the API accepts it. `validExtraction` checks it against
+ * the field list and vibes the API sends with each batch.
+ */
+export type Extraction = ExtractionValue & {
   /** Sent by API versions before Hosts. */
   club_name?: string | null;
-  is_repost?: boolean;
-  vibes: string[];
-}
-
-export interface EvidenceItem {
-  candidate_id: string;
-  generation: number;
-  state: "ready" | "waiting" | "extracted" | "completed" | "terminal" | "missing" | "stale";
-  caption: string;
-  source_account: string;
-  /** The post's owner and collaborators; absent from API versions before Hosts. */
-  author_accounts?: string[];
-  source_type: string;
-  reference_timestamp: string;
-  created_at: string;
-  images: { url: string }[];
-}
-
-export interface EvidenceBatch {
-  system_prompt: string;
-  schema: Record<string, unknown>;
-  items: EvidenceItem[];
-}
-
-export type ResultStatus = {
-  candidate_id: string;
-  status: "completed" | "retry" | "terminal" | "missing" | "stale";
-  error?: string;
 };
+
+/** What the API returns for each delivery; only ready items carry the capture. */
+export type EvidenceItem = EvidenceItemResponse;
+export type ReadyEvidenceItem = Extract<EvidenceItem, { state: "ready" }>;
+export type EvidenceBatch = EvidenceResponse;
+
 export type HttpClient = typeof fetch;

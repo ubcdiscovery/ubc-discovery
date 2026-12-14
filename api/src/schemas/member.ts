@@ -1,38 +1,39 @@
+import type { TSchema } from "@sinclair/typebox";
 import { t } from "elysia";
+import { literalUnion } from "./literals";
 
-const nullable = <
-  T extends ReturnType<typeof t.String> | ReturnType<typeof t.Union> | ReturnType<typeof t.Array>,
->(
-  schema: T,
-) => t.Union([schema, t.Null()]);
-const academicLevel = t.Union(
-  ["year_1", "year_2", "year_3", "year_4", "year_5_plus", "graduate", "postdoc", "other"].map(
-    (value) => t.Literal(value),
-  ),
-);
-const facultyId = t.Union(
-  [
-    "applied-science",
-    "architecture-landscape-architecture",
-    "arts",
-    "sauder",
-    "dentistry",
-    "education",
-    "forestry-environmental-stewardship",
-    "kinesiology",
-    "land-food-systems",
-    "law",
-    "medicine",
-    "music",
-    "nursing",
-    "pharmaceutical-sciences",
-    "science",
-    "social-work",
-    "vantage-college",
-    "vancouver-school-economics",
-    "other",
-  ].map((value) => t.Literal(value)),
-);
+const nullable = <T extends TSchema>(schema: T) => t.Union([schema, t.Null()]);
+const academicLevel = literalUnion([
+  "year_1",
+  "year_2",
+  "year_3",
+  "year_4",
+  "year_5_plus",
+  "graduate",
+  "postdoc",
+  "other",
+]);
+const facultyId = literalUnion([
+  "applied-science",
+  "architecture-landscape-architecture",
+  "arts",
+  "sauder",
+  "dentistry",
+  "education",
+  "forestry-environmental-stewardship",
+  "kinesiology",
+  "land-food-systems",
+  "law",
+  "medicine",
+  "music",
+  "nursing",
+  "pharmaceutical-sciences",
+  "science",
+  "social-work",
+  "vantage-college",
+  "vancouver-school-economics",
+  "other",
+]);
 const profileFields = {
   major: t.Optional(nullable(t.String({ minLength: 1, maxLength: 255 }))),
   academic_level: t.Optional(nullable(academicLevel)),

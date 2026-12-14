@@ -1,5 +1,6 @@
 import { t, type Static } from "elysia";
 import { ApiError } from "../http/errors";
+import { literalUnion } from "./literals";
 import type { Event, EventVibe, SourceLabel } from "../db/schema";
 export const VIBES = [
   "social",
@@ -14,8 +15,8 @@ export const VIBES = [
   "volunteering",
 ] as const;
 export const LABELS = ["ubc_official", "ams_club", "campus_community"] as const;
-export const vibeSchema = t.Union(VIBES.map((v) => t.Literal(v)));
-export const sourceLabelSchema = t.Union(LABELS.map((v) => t.Literal(v)));
+export const vibeSchema = literalUnion(VIBES);
+export const sourceLabelSchema = literalUnion(LABELS);
 export const dateSchema = t.Union([t.String(), t.Number()]);
 export const nullableDate = t.Nullable(dateSchema);
 /** Instagram handles of an Event Listing's Hosts, first one the main host. */

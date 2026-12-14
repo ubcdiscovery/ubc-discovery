@@ -14,7 +14,18 @@ import { ApiError } from "../../http/errors";
 import { parseDate, nullableDate } from "../../schemas/events";
 import type { ServicesFactory } from "../../services";
 import { adminTransaction } from "./common";
-function presentCredential(credential: ApiCredential, creator: User, now: Date) {
+import {
+  createdCredentialResponse,
+  credentialAuditResponse,
+  credentialListResponse,
+  credentialResponse,
+  type CredentialResponse,
+} from "../../schemas/responses";
+function presentCredential(
+  credential: ApiCredential,
+  creator: User,
+  now: Date,
+): CredentialResponse {
   return {
     id: credential.id,
     label: credential.label,
@@ -55,7 +66,7 @@ export function createApiKeyRoutes(env: ApiEnv, servicesFactory: ServicesFactory
             ),
           };
         }),
-      { detail: { tags: ["Admin API Credentials"] } },
+      { response: credentialListResponse, detail: { tags: ["Admin API Credentials"] } },
     )
     .post(
       "",
@@ -114,6 +125,7 @@ export function createApiKeyRoutes(env: ApiEnv, servicesFactory: ServicesFactory
           },
           { additionalProperties: true },
         ),
+        response: { 201: createdCredentialResponse },
         detail: { tags: ["Admin API Credentials"] },
       },
     )
@@ -145,7 +157,12 @@ export function createApiKeyRoutes(env: ApiEnv, servicesFactory: ServicesFactory
           }
           return presentCredential(row.credential, row.creator, services.now());
         }),
-      { parse: "none", params: uuidParams, detail: { tags: ["Admin API Credentials"] } },
+      {
+        parse: "none",
+        params: uuidParams,
+        response: credentialResponse,
+        detail: { tags: ["Admin API Credentials"] },
+      },
     )
     .get(
       "/:credential_id/audit",
@@ -173,6 +190,10 @@ export function createApiKeyRoutes(env: ApiEnv, servicesFactory: ServicesFactory
             })),
           };
         }),
-      { params: uuidParams, detail: { tags: ["Admin API Credentials"] } },
+      {
+        params: uuidParams,
+        response: credentialAuditResponse,
+        detail: { tags: ["Admin API Credentials"] },
+      },
     );
 }

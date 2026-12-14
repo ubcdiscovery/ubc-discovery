@@ -5,7 +5,7 @@ import { Field } from "~/components/ui/Field";
 import { Input } from "~/components/ui/Input";
 import { Select } from "~/components/ui/Select";
 import { HostPicker } from "~/components/admin/HostPicker";
-import { SOURCES, VIBES } from "~/lib/constants";
+import { SOURCES, sourceLabel, VIBES, vibeIds } from "~/lib/constants";
 import type { ApiCandidate, CorrectCandidateInput } from "~/lib/admin-candidates";
 
 export type CandidateDraft = {
@@ -49,8 +49,8 @@ export function draftInput(draft: CandidateDraft): CorrectCandidateInput {
     event_end_date: draft.event_end_date ? new Date(draft.event_end_date).toISOString() : null,
     hosts: draft.hosts,
     is_repost: draft.is_repost,
-    vibes: draft.vibes,
-    source_label: draft.source_label,
+    vibes: vibeIds(draft.vibes),
+    source_label: draft.source_label ? sourceLabel(draft.source_label) : null,
   };
 }
 
