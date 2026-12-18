@@ -6,14 +6,17 @@ The default web configuration remains staging. Production uses Worker
 `/api`, the API. It owns the custom domain `ubcdiscovery.com`; staging remains on
 its own Workers address.
 
-The manual **Deploy Cloudflare production** workflow reads its settings from the GitHub
-environment `cloudflare-production`; configure every variable and secret its `env` block names.
+The **Deploy Cloudflare production** workflow runs on every push to `main`, that is, every
+merged pull request: `main` accepts changes only through pull requests. It has no manual trigger;
+to retry a failed deploy, re-run its failed jobs in GitHub Actions.
+It reads its settings from the GitHub environment `cloudflare-production`, which only `main` may
+deploy to; configure every variable and secret its `env` block names.
 `CLOUDFLARE_API_TOKEN` needs Workers Scripts and Queues edit permission.
 
 Each run deploys only the Workers whose code changed since the last successful run:
 the [extraction Worker](queue-extraction.md#production) when `workers/extraction/` changed,
 and the web Worker when `web/`, `api/` or the preflight scripts changed.
-Dependency and workflow changes deploy both, and so does the `deploy_all` input.
+Dependency and workflow changes deploy both.
 Every check runs before anything deploys, and the extraction Worker (the Queue consumer)
 always deploys before the web Worker (the producer), so a Queue message change reaches
 its consumer first. Database migrations apply just before the web Worker deploys.
@@ -25,7 +28,7 @@ Changing `BETTER_AUTH_SECRET` signs every member out.
 
 `CLOUDFLARE_ENV=production` must be set before the web build; setting it only
 during deploy cannot retarget an existing Vite build. Public browser configuration is compiled into
-the assets. Both default and production packaging must pass before dispatch.
+the assets. Both default and production packaging must pass before merging.
 
 `www.ubcdiscovery.com` is configured as Cloudflare rule to redirect to `ubcdiscovery.com`
 
