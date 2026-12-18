@@ -7,7 +7,12 @@ import type { Database } from "../services/event-administration";
 import type { ObjectStorage } from "../services/storage";
 import { sameHostSameDay } from "../services/candidate-publication";
 import { hostsForCandidates, type HostSummary } from "../services/hosts";
-export function presentCandidate(candidate: EventListingCandidate) {
+import type {
+  AdminCandidateResponse,
+  CandidateDetailResponse,
+  CandidateResponse,
+} from "../schemas/responses";
+export function presentCandidate(candidate: EventListingCandidate): CandidateResponse {
   return {
     id: candidate.id,
     description: candidate.description,
@@ -24,7 +29,7 @@ export async function presentAdminCandidate(
   candidate: EventListingCandidate,
   hosts: HostSummary[],
   storage: ObjectStorage,
-) {
+): Promise<AdminCandidateResponse> {
   return {
     ...presentCandidate(candidate),
     image_urls: await Promise.all(
@@ -53,7 +58,7 @@ export async function presentCandidateDetail(
   candidate: EventListingCandidate,
   db: Database,
   storage: ObjectStorage,
-) {
+): Promise<CandidateDetailResponse> {
   const entries = await db
     .select()
     .from(audits)
@@ -65,13 +70,13 @@ export async function presentCandidateDetail(
     ...matches.candidates
       .filter((item) => item.eventDate)
       .map((item) => ({
-        kind: "candidate",
+        kind: "candidate" as const,
         id: item.id,
         title: item.title || item.description,
         event_date: item.eventDate!.toISOString(),
       })),
     ...matches.events.map((item) => ({
-      kind: "event",
+      kind: "event" as const,
       id: item.id,
       title: item.title,
       event_date: item.eventDate.toISOString(),

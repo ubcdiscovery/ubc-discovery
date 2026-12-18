@@ -1,4 +1,4 @@
-import type { PresignedUploadResponse } from "./api.types";
+import type { PresignedUploadResponse } from "./api";
 
 /** Accept signed S3 forms and direct R2 PUTs during cutover. */
 export async function uploadImage(

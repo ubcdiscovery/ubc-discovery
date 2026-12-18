@@ -1,7 +1,8 @@
 import type { User } from "../db/schema";
+import type { UserResponse } from "../schemas/responses";
 import type { ObjectStorage } from "../services/storage";
 
-export function presentUser(user: User, storage?: ObjectStorage) {
+export function presentUser(user: User, storage?: ObjectStorage): UserResponse {
   return {
     id: user.id,
     email: user.email,

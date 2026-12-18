@@ -8,30 +8,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, ApiError, type UserResponse } from "~/lib/api";
+import {
+  api,
+  ApiError,
+  type OnboardingPayload,
+  type UpdateProfilePayload,
+  type UserResponse,
+} from "~/lib/api";
 import { resizeImage } from "~/lib/image";
 import { uploadImage } from "~/lib/image-upload";
 import type { SignInCodeSent } from "ubc-discovery-api";
 import { browserAuthClient, SIGN_IN_ERROR_PARAM, unwrap } from "~/lib/auth-client";
 import { createProfileHydrationCoordinator } from "~/lib/profile-hydration";
-
-type OnboardingPayload = {
-  preferred_name: string;
-  major?: string;
-  academic_level?: string;
-  faculty_id?: string;
-  interests?: string[];
-  bio?: string;
-};
-
-type UpdateProfilePayload = {
-  preferred_name?: string;
-  major?: string | null;
-  academic_level?: string | null;
-  faculty_id?: string | null;
-  interests?: string[];
-  bio?: string | null;
-};
 
 export type AuthState =
   | { status: "loading" }

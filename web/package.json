@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
+    "@elysiajs/eden": "catalog:",
     "@tanstack/react-query": "^5.100.14",
     "better-auth": "1.7.18",
     "class-variance-authority": "^0.7.1",
@@ -39,6 +40,7 @@
     "@types/node": "^24",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "elysia": "catalog:",
     "eslint-plugin-better-tailwindcss": "^4.7.0",
     "jiti": "^2.7.0",
     "knip": "^6.29.0",

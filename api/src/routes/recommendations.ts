@@ -16,6 +16,7 @@ import {
   VIBE_WEIGHT_DEFAULT,
 } from "../services/recommender";
 import { eventColumns } from "./events";
+import { forYouResponse, similarEventsResponse } from "../schemas/responses";
 
 export function createRecommendationRoutes(
   env: ApiEnv,
@@ -62,6 +63,7 @@ export function createRecommendationRoutes(
           },
           { additionalProperties: true },
         ),
+        response: similarEventsResponse,
         detail: { tags: ["Recommendations"] },
       },
     )
@@ -107,7 +109,7 @@ export function createRecommendationRoutes(
                     services.storage,
                   ),
                   scores: ranked.map(([, score]) => roundScore(score)),
-                  source: "saved_events",
+                  source: "saved_events" as const,
                 };
             }
           }
@@ -120,7 +122,7 @@ export function createRecommendationRoutes(
           return {
             events: await presentEvents(db, recent, services.storage),
             scores: recent.map(() => 0),
-            source: "recent",
+            source: "recent" as const,
           };
         });
       },
@@ -129,6 +131,7 @@ export function createRecommendationRoutes(
           { n: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1, default: 10 })) },
           { additionalProperties: true },
         ),
+        response: forYouResponse,
         detail: { tags: ["Recommendations"] },
       },
     );

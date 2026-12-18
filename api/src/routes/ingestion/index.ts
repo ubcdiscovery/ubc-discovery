@@ -11,6 +11,7 @@ import { candidateImageFileSizes } from "../../schemas/upload-size";
 import { createServices, type ServicesFactory } from "../../services";
 import { ingestCandidate } from "../../services/candidate-ingestion";
 import { captureTimedOut, dispatchCandidates } from "../../services/extraction-queue";
+import { captureReadyResponse, ingestionResponse } from "../../schemas/responses";
 
 export function createIngestionRoutes(
   env: ApiEnv,
@@ -49,7 +50,11 @@ export function createIngestionRoutes(
           { direct: true },
         );
       },
-      { body: candidateIngestionSchema, detail: { tags: ["Candidate Ingestion"] } },
+      {
+        body: candidateIngestionSchema,
+        response: { 200: ingestionResponse, 201: ingestionResponse },
+        detail: { tags: ["Candidate Ingestion"] },
+      },
     )
     .post(
       "/:candidate_id/capture-ready",
@@ -69,7 +74,7 @@ export function createIngestionRoutes(
               if (candidate.processingCompletedAt || candidate.status !== "pending")
                 return {
                   candidate_id: params.candidate_id,
-                  status: "completed",
+                  status: "completed" as const,
                   dispatched: false,
                 };
               const exists = await Promise.all(
@@ -89,11 +94,15 @@ export function createIngestionRoutes(
                 await dispatchCandidates(tx, env, services.now(), [
                   { candidate_id: candidate.id, generation: candidate.processingGeneration },
                 ]);
-              return { candidate_id: params.candidate_id, status: "ready", dispatched: dispatch };
+              return {
+                candidate_id: params.candidate_id,
+                status: "ready" as const,
+                dispatched: dispatch,
+              };
             }),
           { direct: true },
         );
       },
-      { parse: "none", detail: { tags: ["Candidate Ingestion"] } },
+      { parse: "none", response: captureReadyResponse, detail: { tags: ["Candidate Ingestion"] } },
     );
 }

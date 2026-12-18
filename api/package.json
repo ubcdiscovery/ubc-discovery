@@ -21,7 +21,7 @@
     "aws4fetch": "1.0.20",
     "better-auth": "1.7.18",
     "drizzle-orm": "0.45.4",
-    "elysia": "1.4.30",
+    "elysia": "catalog:",
     "jose": "6.2.12",
     "pg": "8.23.1"
   },

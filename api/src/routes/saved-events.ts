@@ -10,6 +10,7 @@ import { presentEvent } from "../presenters/events";
 import { hostsForEvents } from "../services/hosts";
 import { memberPagination } from "../schemas/member";
 import { createServices, type ServicesFactory } from "../services";
+import { savedEventPageResponse, savedEventResponse } from "../schemas/responses";
 
 export function createSavedEventRoutes(
   env: ApiEnv,
@@ -49,7 +50,11 @@ export function createSavedEventRoutes(
           };
         });
       },
-      { query: memberPagination, detail: { tags: ["Saved Events"] } },
+      {
+        query: memberPagination,
+        response: savedEventPageResponse,
+        detail: { tags: ["Saved Events"] },
+      },
     )
     .put(
       "/saved-events/:event_id",
@@ -83,7 +88,11 @@ export function createSavedEventRoutes(
           return { event_id: existing.eventId, saved_at: existing.savedAt.toISOString() };
         });
       },
-      { parse: "none", detail: { tags: ["Saved Events"] } },
+      {
+        parse: "none",
+        response: { 200: savedEventResponse, 201: savedEventResponse },
+        detail: { tags: ["Saved Events"] },
+      },
     )
     .delete(
       "/saved-events/:event_id",

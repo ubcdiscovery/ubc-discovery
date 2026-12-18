@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { uploadImage } from "../app/lib/image-upload";
-import type { PresignedUploadResponse } from "../app/lib/api.types";
+import type { PresignedUploadResponse } from "../app/lib/api";
 
 const target: PresignedUploadResponse = {
   upload_url: "https://storage.example.test/upload",

@@ -8,8 +8,16 @@ import type { ServicesFactory } from "../../services";
 import { normalizeHandle } from "../../services/hosts";
 import { hostEventCounts, hostNameSql, presentHost } from "../hosts";
 import { adminTransaction } from "./common";
+import {
+  adminHostListResponse,
+  adminHostResponse,
+  type AdminHostResponse,
+} from "../../schemas/responses";
 
-function presentAdminHost(host: Host, counts: { upcoming: number; past: number }) {
+function presentAdminHost(
+  host: Host,
+  counts: { upcoming: number; past: number },
+): AdminHostResponse {
   return {
     ...presentHost(host, counts),
     display_name: host.displayName,
@@ -69,6 +77,7 @@ export function createAdminHostRoutes(env: ApiEnv, servicesFactory: ServicesFact
           },
           { additionalProperties: true },
         ),
+        response: adminHostListResponse,
         detail: { tags: ["Admin Hosts"] },
       },
     )
@@ -96,6 +105,7 @@ export function createAdminHostRoutes(env: ApiEnv, servicesFactory: ServicesFact
           { display_name: t.Nullable(t.String({ maxLength: 255 })) },
           { additionalProperties: false },
         ),
+        response: adminHostResponse,
         detail: { tags: ["Admin Hosts"] },
       },
     );

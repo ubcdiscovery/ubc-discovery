@@ -26,6 +26,7 @@ export function item(
   state: EvidenceItem["state"] = "ready",
   generation = 1,
 ): EvidenceItem {
+  // Fixtures give every state the ready fields; the worker must ignore them.
   return {
     candidate_id: id,
     generation,
@@ -37,7 +38,7 @@ export function item(
     reference_timestamp: "2026-10-11T12:00:00Z",
     created_at: "2026-10-11T12:00:00Z",
     images: [],
-  };
+  } as EvidenceItem;
 }
 
 const FIELDS = {

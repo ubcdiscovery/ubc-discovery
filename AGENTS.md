@@ -74,7 +74,7 @@ CI runs these on pull requests; run them for the projects you change.
 | `web`                | `pnpm run lint`, `pnpm run typecheck`, `pnpm run build`, `pnpm run test:e2e` |
 | `workers/extraction` | `pnpm check`, `pnpm build`                                                   |
 
-`pnpm check` in `api` and `workers/extraction` includes their lint. The API is bundled by the web build, so API changes also run the web checks. `pnpm lint` from the repository root lints every package with the shared config.
+`pnpm check` in `api` and `workers/extraction` includes their lint. The API is bundled by the web build and types the extraction Worker's client, so API changes also run the web and extraction checks. `pnpm lint` from the repository root lints every package with the shared config.
 
 API database tests and `test:runtime` need `TEST_DATABASE_URL` pointing at a disposable local database:
 
@@ -112,6 +112,7 @@ docs/operations/                 # Runbooks for production, migrations, storage,
 
 ### API
 
+- HTTP contract: every JSON route declares `response` schemas from `src/schemas/responses/`. Elysia checks them at runtime (a mismatch is a logged 500), they feed `/openapi.json`, and `web` and `workers/extraction` call the API through Eden Treaty clients typed from the exported `App`, so a breaking change fails their `tsc`. Chain routes rather than registering them in loops, or Eden cannot see them. Build string enums with `literalUnion`, not `t.Union` over `.map()` (types as `string`) or `t.UnionEnum` (fills missing optional fields)
 - Auth: event discovery is public; saved events, ratings, profiles, and personalized recommendations are member-only
 - Members authenticate with the Better Auth session cookie (`requireMember`/`requireAdmin` in `src/http/auth.ts`); ingestion integrations use managed API credentials. Better Auth owns `/api/auth/*` and maps its user onto `users`: sign-in creates the row, `POST /users/onboarding` completes it
 - UBC email is not required for membership; onboarding sets the optional `ubc_verified` badge when the sign-in email is `*.ubc.ca`, for future functionality

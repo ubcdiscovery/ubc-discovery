@@ -2,19 +2,18 @@ import type {
   Env,
   ExtractionMessage,
   Extraction,
-  EvidenceItem,
   EvidenceBatch,
-  ResultStatus,
   HttpClient,
+  ReadyEvidenceItem,
 } from "./types";
 import { identity, validExtraction } from "./validation";
-import { UpstreamError, api } from "./http";
+import { UpstreamError, discoveryApi } from "./http";
 
 export type { Env, ExtractionMessage, Extraction, EvidenceItem, EvidenceBatch } from "./types";
 
 const MAX_OUTPUT_TOKENS = 4096;
 
-export function evidenceText(item: EvidenceItem): string {
+export function evidenceText(item: ReadyEvidenceItem): string {
   const lines = [`candidate_id: ${item.candidate_id}`, `source_account: @${item.source_account}`];
   if (item.author_accounts?.length)
     lines.push(`author_accounts: ${item.author_accounts.map((handle) => `@${handle}`).join(", ")}`);
@@ -29,7 +28,7 @@ export function evidenceText(item: EvidenceItem): string {
 export async function extract(
   env: Env,
   evidence: EvidenceBatch,
-  items: EvidenceItem[],
+  items: ReadyEvidenceItem[],
   http: HttpClient = fetch,
 ): Promise<Extraction[]> {
   const content: Record<string, unknown>[] = [];
@@ -128,7 +127,7 @@ async function failed(
   // Reporting failure is best effort here; the DLQ consumer repeats it durably.
   if (message.attempts >= Number(env.MAX_ATTEMPTS)) {
     try {
-      await api(env, "/terminal", { ...message.body, error: detail }, http);
+      await discoveryApi(env, http).terminal({ ...message.body, error: detail });
     } catch {
       console.error("Terminal reporting deferred to dead-letter consumer");
     }
@@ -144,7 +143,10 @@ export async function consume(
   if (batch.queue.endsWith("-dlq")) {
     for (const message of batch.messages) {
       try {
-        await api(env, "/terminal", { ...message.body, error: "Queue retries exhausted" }, http);
+        await discoveryApi(env, http).terminal({
+          ...message.body,
+          error: "Queue retries exhausted",
+        });
         message.ack();
       } catch {
         message.retry({ delaySeconds: 600 });
@@ -155,18 +157,13 @@ export async function consume(
 
   let evidence: EvidenceBatch;
   try {
-    evidence = await api(
-      env,
-      "/evidence",
-      {
-        candidates: [
-          ...new Map(
-            batch.messages.map((message) => [identity(message.body), message.body]),
-          ).values(),
-        ],
-      },
-      http,
-    );
+    evidence = await discoveryApi(env, http).evidence({
+      candidates: [
+        ...new Map(
+          batch.messages.map((message) => [identity(message.body), message.body]),
+        ).values(),
+      ],
+    });
   } catch (error) {
     for (const message of batch.messages) await failed(message, env, error, http);
     return;
@@ -177,14 +174,14 @@ export async function consume(
     list.push(message);
     messages.set(identity(message.body), list);
   }
-  const ready: EvidenceItem[] = [];
+  const ready: ReadyEvidenceItem[] = [];
   const results: (ExtractionMessage & { extraction: Extraction | null })[] = [];
   const seen = new Set<string>();
   for (const item of evidence.items) {
     seen.add(identity(item));
     const delivery = messages.get(identity(item)) ?? [];
-    if (["completed", "terminal", "missing", "stale"].includes(item.state)) {
-      for (const message of delivery) message.ack();
+    if (item.state === "ready") {
+      ready.push(item);
     } else if (item.state === "waiting") {
       for (const message of delivery) message.retry({ delaySeconds: 15 });
     } else if (item.state === "extracted") {
@@ -194,7 +191,8 @@ export async function consume(
         extraction: null,
       });
     } else {
-      ready.push(item);
+      // completed, terminal, missing or stale: nothing left to do.
+      for (const message of delivery) message.ack();
     }
   }
   for (const [id, delivery] of messages) {
@@ -239,12 +237,7 @@ export async function consume(
   }
   if (!results.length) return;
   try {
-    const saved = await api<{ results: ResultStatus[] }>(
-      env,
-      "/results",
-      { model: env.EXTRACTION_MODEL, results },
-      http,
-    );
+    const saved = await discoveryApi(env, http).results({ model: env.EXTRACTION_MODEL, results });
     for (const result of results) {
       const status = saved.results.find((item) => item.candidate_id === result.candidate_id);
       for (const message of messages.get(identity(result)) ?? []) {

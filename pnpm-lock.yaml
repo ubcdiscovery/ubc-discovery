@@ -167,6 +167,12 @@ catalogs:
     '@cloudflare/workers-types':
       specifier: 5.20261012.1
       version: 5.20261012.1
+    '@elysiajs/eden':
+      specifier: 1.4.9
+      version: 1.4.9
+    elysia:
+      specifier: 1.4.30
+      version: 1.4.30
     typescript:
       specifier: 7.0.2
       version: 7.0.2
@@ -206,7 +212,7 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261012.1)(@types/pg@8.23.1)(kysely@0.29.8)(pg@8.23.1)
       elysia:
-        specifier: 1.4.30
+        specifier: 'catalog:'
         version: 1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2)
       jose:
         specifier: 6.2.12
@@ -239,6 +245,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.7.0
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@elysiajs/eden':
+        specifier: 'catalog:'
+        version: 1.4.9(elysia@1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2))
       '@tanstack/react-query':
         specifier: ^5.100.14
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
@@ -297,6 +306,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.3
         version: 19.3.0(@types/react@19.3.0)
+      elysia:
+        specifier: 'catalog:'
+        version: 1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2)
       eslint-plugin-better-tailwindcss:
         specifier: ^4.7.0
         version: 4.10.0(oxlint@1.89.0(oxlint-tsgolint@7.0.2004)(vite-plus@1.4.0(@types/node@24.19.2)(@vitest/ui@5.0.5)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)))(tailwindcss@4.3.3)(typescript@7.0.2)
@@ -323,10 +335,20 @@ importers:
         version: 4.149.0(@cloudflare/workers-types@5.20261012.1)(@types/node@24.19.2)
 
   workers/extraction:
+    dependencies:
+      '@elysiajs/eden':
+        specifier: 'catalog:'
+        version: 1.4.9(elysia@1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2))
+      ubc-discovery-api:
+        specifier: workspace:*
+        version: link:../../api
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261012.1
+      elysia:
+        specifier: 'catalog:'
+        version: 1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -646,6 +668,11 @@ packages:
 
   '@dual-bundle/import-meta-resolve@4.2.1':
     resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
+
+  '@elysiajs/eden@1.4.9':
+    resolution: {integrity: sha512-3CKVD4ycVjB8nCNssfmhnUuq3SzSHkUES3v5PNCFr9LxIrx39/HVRAZ8z2sLxrFqzUs48dCBZaxoZzJ5UUVHDA==}
+    peerDependencies:
+      elysia: '>=1.4.19'
 
   '@elysiajs/openapi@1.4.16':
     resolution: {integrity: sha512-kj8RBffE4J6myjm7nPPj6Dw1ujWt45NkdGW5sG9u3T0OfUzKN71s630/LEjajGo5jRZqFF3VHyk40lwXH2AbmQ==}
@@ -4239,6 +4266,10 @@ snapshots:
   '@drizzle-team/brocli@0.10.2': {}
 
   '@dual-bundle/import-meta-resolve@4.2.1': {}
+
+  '@elysiajs/eden@1.4.9(elysia@1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2))':
+    dependencies:
+      elysia: 1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2)
 
   '@elysiajs/openapi@1.4.16(@sinclair/typebox@0.34.52)(elysia@1.4.30(@sinclair/typebox@0.34.52)(exact-mirror@1.2.6)(file-type@22.2.0(supports-color@10.2.2))(openapi-types@12.1.3)(typescript@7.0.2))(typescript@7.0.2)':
     dependencies:

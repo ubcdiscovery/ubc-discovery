@@ -8,6 +8,7 @@ import { ApiError } from "../http/errors";
 import { presentEvent, presentEvents, presentPastEvent, withHosts } from "../presenters/events";
 import { hostMatch, hostsForEvents } from "../services/hosts";
 import { createServices, type ServicesFactory } from "../services";
+import { eventListResponse, eventResponse, pastEventListResponse } from "../schemas/responses";
 
 const {
   embeddingVector: _vector,
@@ -51,7 +52,7 @@ export function createEventRoutes(
           return { events: await presentEvents(db, rows, services.storage) };
         });
       },
-      { query: pagination, detail: { tags: ["Events"] } },
+      { query: pagination, response: eventListResponse, detail: { tags: ["Events"] } },
     )
     .get(
       "/past",
@@ -78,7 +79,7 @@ export function createEventRoutes(
           };
         });
       },
-      { query: pagination, detail: { tags: ["Events"] } },
+      { query: pagination, response: pastEventListResponse, detail: { tags: ["Events"] } },
     )
     .get(
       "/search",
@@ -116,6 +117,7 @@ export function createEventRoutes(
           },
           { additionalProperties: true },
         ),
+        response: eventListResponse,
         detail: { tags: ["Events"] },
       },
     )
@@ -134,6 +136,6 @@ export function createEventRoutes(
           return presentEvent(event, eventHostMap.get(event.id) ?? [], services.storage);
         });
       },
-      { detail: { tags: ["Events"] } },
+      { response: eventResponse, detail: { tags: ["Events"] } },
     );
 }
