@@ -8,7 +8,7 @@ const fixture = extractionFixture();
 describe.skipIf(!testUrl)("candidate publication and recovery PostgreSQL parity", () => {
   beforeAll(fixture.setup);
   afterAll(fixture.teardown);
-  it("persists and publishes oldest first so same-host/day duplicates remain in human review", async () => {
+  it("persists and publishes oldest first so later same-host/day captures are rejected as reminders", async () => {
     await fixture.seedCandidate(
       "batch001",
       {
@@ -48,7 +48,7 @@ describe.skipIf(!testUrl)("candidate publication and recovery PostgreSQL parity"
       ],
     });
     expect((await fixture.candidate("batch001")).status).toBe("approved");
-    expect((await fixture.candidate("batch002")).status).toBe("pending");
+    expect((await fixture.candidate("batch002")).status).toBe("rejected");
     const repeat = await fixture.request("/extraction/results", "POST", {
       model: "other-model",
       results: [{ candidate_id: "batch001", generation: 1, extraction: extraction("batch001") }],

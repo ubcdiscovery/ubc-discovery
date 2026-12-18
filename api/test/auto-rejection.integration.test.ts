@@ -1,19 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { similarTitles } from "../src/services/candidate-publication";
 import { extractionFixture, extraction, json, testUrl } from "./extraction-fixture";
 const fixture = extractionFixture();
-
-describe("reminder titles", () => {
-  it("matches reminders of the same event but not other events", () => {
-    expect(similarTitles("LOOP: AI & Automation Hackathon", "LOOP Hackathon")).toBe(true);
-    expect(similarTitles("Pupil Party", "Pupil Party! Meet the Doctors")).toBe(true);
-    expect(similarTitles("SHE KILLS MONSTERS", "She Kills Monsters")).toBe(true);
-    expect(similarTitles("Girls Home Cafe & Bedazzling Event", "Men's Night")).toBe(false);
-    expect(similarTitles("UBC Improv Show", "What's In The Box!")).toBe(false);
-    expect(similarTitles("Event batch001", "Event batch002")).toBe(false);
-    expect(similarTitles("!!!", "Pupil Party")).toBe(false);
-  });
-});
 
 describe.skipIf(!testUrl)("automatic Candidate rejection", () => {
   beforeAll(fixture.setup);
@@ -39,10 +26,10 @@ describe.skipIf(!testUrl)("automatic Candidate rejection", () => {
     expect(candidate.status).toBe("rejected");
     expect(candidate.processingCompletedAt).not.toBeNull();
   });
-  it("rejects reminders for a Host's live event but keeps other same-day events in review", async () => {
-    for (const id of ["remind01", "remind02", "remind03"])
+  it("rejects reminders on the day of a Host's live event, whatever their time or title", async () => {
+    for (const id of ["remind01", "remind02", "remind03", "remind04", "remind05"])
       await fixture.seedCandidate(id, { captureReadyAt: fixture.services.now() }, ["remindclub"]);
-    const send = (id: string, title: string, eventDate: string) =>
+    const send = (id: string, title: string | null, eventDate: string) =>
       fixture.request("/extraction/results", "POST", {
         model: "test-model",
         results: [
@@ -53,11 +40,19 @@ describe.skipIf(!testUrl)("automatic Candidate rejection", () => {
           },
         ],
       });
-    await send("remind01", "Pupil Party", "2030-03-01T18:30:00-08:00");
+    await send("remind01", "Pupil Party", "2030-03-01T18:30");
     expect((await fixture.candidate("remind01")).status).toBe("approved");
-    await send("remind02", "Pupil Party! Meet the Doctors", "2030-03-01T19:00:00-08:00");
+    // A reminder with a different title and time.
+    await send("remind02", "Study Night", "2030-03-01T21:00");
     expect((await fixture.candidate("remind02")).status).toBe("rejected");
-    await send("remind03", "Study Night", "2030-03-01T18:30:00-08:00");
-    expect((await fixture.candidate("remind03")).status).toBe("pending");
+    // A reminder with no title and no time.
+    await send("remind03", null, "2030-03-01T00:00");
+    expect((await fixture.candidate("remind03")).status).toBe("rejected");
+    // Late evening is still the same Vancouver day.
+    await send("remind04", "Pupil Party Afterparty", "2030-03-01T23:30");
+    expect((await fixture.candidate("remind04")).status).toBe("rejected");
+    // The next day is another event.
+    await send("remind05", "Pupil Party", "2030-03-02T18:30");
+    expect((await fixture.candidate("remind05")).status).toBe("approved");
   });
 });
