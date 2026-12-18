@@ -1,16 +1,14 @@
 name: Deploy Cloudflare production
 
-# Cutover is coordinated manually. A merge never starts this deployment.
+# Every push to main (main accepts only merged pull requests) starts this deployment.
 # Each run deploys the Workers whose code changed since the last successful run,
 # always in the same order: the extraction Worker (Queue consumer) before the web
 # Worker and its API (Queue producer). Every check runs before anything deploys.
+# Runs queue rather than overlap; a newer merge replaces one still waiting.
 on:
-  workflow_dispatch:
-    inputs:
-      deploy_all:
-        description: Deploy both Workers even if their code is unchanged
-        type: boolean
-        default: false
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -54,7 +52,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_ALL: ${{ inputs.deploy_all }}
         run: |
           select_workers() {
             echo "extraction=$1" >> "$GITHUB_OUTPUT"
@@ -62,9 +59,6 @@ jobs:
             echo "Extraction Worker: $1 · Web Worker and API: $2 ($3)" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           }
-          if [ "$DEPLOY_ALL" = "true" ]; then
-            select_workers true true "requested"
-          fi
           base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow cloudflare-production-deploy.yml \
             --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
